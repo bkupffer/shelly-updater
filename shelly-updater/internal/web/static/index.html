@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelly Updater</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Shelly Updater</h1>
+  <div class="actions">
+    <button id="btn-scan" type="button">Scan for devices</button>
+    <button id="btn-refresh" type="button">Check for firmware</button>
+  </div>
+  <p id="status" class="muted"></p>
+</header>
+
+<main>
+  <div id="errors" class="errors" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="firmware" class="active">Firmware</button>
+    <button type="button" role="tab" data-tab="config">Configuration</button>
+  </nav>
+
+  <section id="tab-firmware">
+    <div class="bulk">
+      <span id="sel-count">0 selected</span>
+      <button id="btn-bulk-stable" type="button" disabled>Update selected → stable</button>
+      <button id="btn-bulk-beta" type="button" disabled>Update selected → beta</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="sel-all" aria-label="Select all"></th>
+            <th>Device</th>
+            <th>Installed</th>
+            <th>Stable</th>
+            <th>Beta</th>
+            <th>Other firmware</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="devices"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="muted" hidden>No devices yet. Add a subnet below and click “Scan for devices”.</p>
+  </section>
+
+  <section id="tab-config" hidden>
+    <div class="bulk">
+      <span id="cfg-sel-count">0 selected</span>
+      <button id="btn-apply-selected" type="button" disabled>Apply site settings to selected</button>
+      <button id="btn-apply-drift" type="button" disabled>Apply to all that differ</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="cfg-sel-all" aria-label="Select all"></th>
+            <th>Device</th>
+            <th>Name</th>
+            <th>Mode</th>
+            <th>NTP server</th>
+            <th>Bluetooth</th>
+            <th>Site settings</th>
+            <th>Restart</th>
+          </tr>
+        </thead>
+        <tbody id="cfg-devices"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Site settings</h2>
+      <p class="muted">These apply to every device. Devices that differ are marked. Nothing changes until you click Apply.</p>
+      <form id="site">
+        <label>NTP server <span class="muted">(empty = not managed)</span>
+          <input name="ntp_server" placeholder="not managed" spellcheck="false">
+        </label>
+        <label>Bluetooth
+          <select name="bluetooth">
+            <option value="">Not managed</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <p class="muted">Gen2 devices switch the Bluetooth radio and Bluetooth control (RPC).
+          Gen3 and Gen4 can only switch Bluetooth control. Their radio stays on.</p>
+        <button type="submit">Save site settings</button>
+        <span id="site-msg" class="muted"></span>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Add-on settings</h2>
+    <form id="settings">
+      <label>Subnets to scan <span class="muted">(one per line, e.g. 192.168.1.0/24, max /22)</span>
+        <textarea name="subnets" rows="3" spellcheck="false"></textarea>
+      </label>
+      <label><input type="checkbox" name="mdns"> Use mDNS (finds devices in the same network only)</label>
+      <label>Update method
+        <select name="update_method">
+          <option value="upload">Upload to the device (like the Shelly web UI). No firewall rule needed.</option>
+          <option value="url">Device downloads from this add-on (Shelly.Update with URL)</option>
+        </select>
+      </label>
+      <div id="url-settings">
+        <label>Address the Shellys use to download firmware <span class="muted">(empty = automatic)</span>
+          <input name="advertise_host" placeholder="automatic" spellcheck="false">
+        </label>
+        <p class="muted">Shellys download from <code id="fw-url"></code>. Your firewall must allow this.</p>
+      </div>
+      <button type="submit">Save settings</button>
+      <span id="settings-msg" class="muted"></span>
+    </form>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <div id="confirm-body"></div>
+    <div class="dialog-actions">
+      <button value="cancel" type="submit">Cancel</button>
+      <button value="ok" type="submit" class="danger" id="confirm-ok">Flash</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

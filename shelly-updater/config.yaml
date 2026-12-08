@@ -1,0 +1,20 @@
+name: Shelly Firmware Updater
+version: "0.1.0"
+slug: shelly_updater
+description: Cache Shelly firmware and install it on Shellys without internet access.
+url: https://github.com/bkupffer/shelly-updater
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+# host_network: needed for mDNS and so the Shellys can download from port 8077.
+host_network: true
+ingress: true
+ingress_port: 8077
+panel_icon: mdi:update
+panel_title: Shelly Updater
+# Uncomment after the first GitHub Actions run published the images.
+# Without it, Home Assistant builds the Dockerfile on your machine.
+# image: ghcr.io/bkupffer/{arch}-shelly-updater
