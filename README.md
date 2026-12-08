@@ -10,6 +10,8 @@ uploads the firmware to your Shellys in the local network.
 > direction and tested it on real devices. There was no classic code review.
 > Use it at your own risk. Flashing firmware can brick a device.
 
+![Shelly Updater: device list with installed, stable and beta firmware](docs/screenshot.png)
+
 ## Features
 
 - Finds Shellys with mDNS and a subnet scan.
