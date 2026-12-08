@@ -5,7 +5,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/shelly-updater .
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache tzdata
 COPY --from=build /out/shelly-updater /usr/bin/shelly-updater
 ENV DATA_DIR=/data PORT=8077
