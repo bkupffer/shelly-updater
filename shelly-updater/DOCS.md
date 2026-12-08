@@ -5,9 +5,12 @@ Installs firmware on Gen2+ Shellys that have no internet access.
 ## How it works
 
 1. The add-on finds Shellys with mDNS and with a subnet scan.
-2. Every 6 hours it reads `updates.shelly.cloud` and downloads the stable,
-   beta and alternative firmware (for example Zigbee and Matter) for every
-   device type it found.
+2. Once a day, or when you click **Check for firmware**, it reads
+   `updates.shelly.cloud` and downloads the stable, beta and alternative
+   firmware (for example Zigbee and Matter) for every device type it found.
+   It sends one request per device type, not per device, with a pause
+   between requests. A scan only asks for device types it has not seen
+   before. Restarts do not cause a new check.
 3. When you click Update, it uploads the ZIP to the device with
    `OTA.Start` / `OTA.Write`, the same way as the upload button in the
    Shelly web UI. The device installs it and reboots.

@@ -27,7 +27,7 @@ func main() {
 	dataDir := flag.String("data", env("DATA_DIR", "/data"), "state and firmware cache directory")
 	port := flag.Int("port", envInt("PORT", 8077), "HTTP port for the UI (Ingress) and the firmware files")
 	uiAllowAll := flag.Bool("ui-allow-all", os.Getenv("UI_ALLOW_ALL") == "1", "serve the UI to any address, not only Ingress (development)")
-	refresh := flag.Duration("refresh", 6*time.Hour, "how often to check for new firmware")
+	refresh := flag.Duration("refresh", 24*time.Hour, "how often to check for new firmware")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))

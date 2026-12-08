@@ -13,12 +13,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -178,6 +180,9 @@ func verifyConn(pool *x509.CertPool, cs tls.ConnectionState) error {
 
 // Manager fetches indexes and keeps firmware ZIPs in a directory.
 type Manager struct {
+	// IndexURL is the index base URL, IndexBaseURL by default. Tests change it.
+	IndexURL string
+
 	dir    string
 	client *http.Client
 
@@ -188,7 +193,7 @@ type Manager struct {
 
 // NewManager creates a Manager that stores ZIPs below dir.
 func NewManager(dir string, client *http.Client) *Manager {
-	return &Manager{dir: dir, client: client, indexes: map[string]*Index{}}
+	return &Manager{IndexURL: IndexBaseURL, dir: dir, client: client, indexes: map[string]*Index{}}
 }
 
 // FetchIndex downloads and stores the index for app.
@@ -196,7 +201,7 @@ func (m *Manager) FetchIndex(ctx context.Context, app string) (*Index, error) {
 	if !ValidName(app) {
 		return nil, fmt.Errorf("invalid app name %q", app)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, IndexBaseURL+app, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.IndexURL+app, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +224,55 @@ func (m *Manager) FetchIndex(ctx context.Context, app string) (*Index, error) {
 	m.mu.Lock()
 	m.indexes[app] = idx
 	m.mu.Unlock()
+	// Keep it on disk, so a restart does not need to fetch it again.
+	if err := os.MkdirAll(filepath.Join(m.dir, app), 0o755); err == nil {
+		_ = os.WriteFile(filepath.Join(m.dir, app, indexFile), data, 0o644)
+	}
 	return idx, nil
+}
+
+// ForgetIndex drops the own index of app, in memory and on disk.
+func (m *Manager) ForgetIndex(app string) {
+	if !ValidName(app) {
+		return
+	}
+	m.mu.Lock()
+	delete(m.indexes, app)
+	m.mu.Unlock()
+	_ = os.Remove(filepath.Join(m.dir, app, indexFile))
+}
+
+// indexFile is the stored index of an app: dir/<app>/index.json.
+const indexFile = "index.json"
+
+// LoadIndexes reads the indexes stored by FetchIndex. It returns when the
+// newest one was fetched, or the zero time if none is stored.
+func (m *Manager) LoadIndexes() (newest time.Time) {
+	apps, err := os.ReadDir(m.dir)
+	if err != nil {
+		return time.Time{}
+	}
+	for _, a := range apps {
+		if !a.IsDir() || !ValidName(a.Name()) {
+			continue
+		}
+		p := filepath.Join(m.dir, a.Name(), indexFile)
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		idx, err := ParseIndex(a.Name(), data)
+		if err != nil {
+			continue
+		}
+		m.mu.Lock()
+		m.indexes[a.Name()] = idx
+		m.mu.Unlock()
+		if st, err := os.Stat(p); err == nil && st.ModTime().After(newest) {
+			newest = st.ModTime()
+		}
+	}
+	return newest
 }
 
 // PutIndex stores an index as if it was fetched (used by tests).
@@ -230,10 +283,26 @@ func (m *Manager) PutIndex(idx *Index) {
 }
 
 // Index returns the last fetched index for app, or nil.
+// An app that was not fetched itself but is the alternative firmware of a
+// fetched one (Matter in the Zigbee index) gets a mirrored index: its own
+// releases, with the fetched app as its alternative.
 func (m *Manager) Index(app string) *Index {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.indexes[app]
+	if idx := m.indexes[app]; idx != nil {
+		return idx
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.indexes)) {
+		parent := m.indexes[name]
+		if alt := parent.Alt[app]; alt != nil {
+			back := *parent
+			back.Alt = nil
+			mirror := *alt
+			mirror.Alt = map[string]*Index{parent.App: &back}
+			return &mirror
+		}
+	}
+	return nil
 }
 
 // Path returns the cache path of a firmware ZIP.

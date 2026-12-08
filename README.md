@@ -13,8 +13,9 @@ uploads the firmware to your Shellys in the local network.
 ## Features
 
 - Finds Shellys with mDNS and a subnet scan.
-- Checks `updates.shelly.cloud` every 6 hours. Caches stable, beta and
-  alternative firmware (for example Zigbee ↔ Matter).
+- Checks `updates.shelly.cloud` once a day or on click, one request per
+  device type. Caches stable, beta and alternative firmware
+  (for example Zigbee ↔ Matter).
 - Updates devices one by one or in bulk. Manual only, never automatic.
 - Upload like the Shelly web UI (`OTA.Start` / `OTA.Write`), or let the
   device download the file from the add-on (`Shelly.Update`).

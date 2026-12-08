@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2
+
+- Fewer requests to the Shelly update server: a full check runs once a day
+  (was every 6 hours) or when you click **Check for firmware**. A scan only
+  fetches the index of new device types. Zigbee and Matter variants of a
+  device share one request. A pause of 2 s separates the requests.
+- The firmware index is stored in `/data`, so a restart does not fetch it again.
+- A failed check is retried after 1 hour.
+- Gentler subnet scan: 16 parallel probes (was 64).
+- Updated the Alpine base image to 3.25 and the GitHub Actions to their latest versions.
+
 ## 0.1.1
 
 - New: **Delete cached firmware** button under Add-on settings, with the cache size.

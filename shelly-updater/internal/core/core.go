@@ -95,7 +95,9 @@ func (j *Job) Running() bool { return j.State != JobDone && j.State != JobFailed
 type Options struct {
 	DataDir         string
 	FilePort        int           // port the devices download firmware from
-	RefreshInterval time.Duration // index check and pre-fetch
+	RefreshInterval time.Duration // full index check and pre-fetch (default 24 h)
+	RetryInterval   time.Duration // next full check after a failed one (default 1 h)
+	IndexGap        time.Duration // pause between two index requests (default 2 s)
 	InstallTimeout  time.Duration // max time from Shelly.Update to new version
 	PollInterval    time.Duration
 	MaxParallel     int // parallel update jobs
@@ -118,6 +120,8 @@ type Core struct {
 	lastRefresh time.Time
 	refreshErrs []string
 	scanErrs    []string
+	nextRefresh time.Time // next scheduled full check
+	wantFull    bool      // a full check was asked for
 
 	jobSem  chan struct{}
 	refresh chan struct{}
@@ -130,6 +134,15 @@ func New(opt Options, fw *firmware.Manager, sh *shelly.Client, log *slog.Logger)
 	}
 	if opt.PollInterval <= 0 {
 		opt.PollInterval = 5 * time.Second
+	}
+	if opt.RefreshInterval <= 0 {
+		opt.RefreshInterval = 24 * time.Hour
+	}
+	if opt.RetryInterval <= 0 {
+		opt.RetryInterval = time.Hour
+	}
+	if opt.IndexGap <= 0 {
+		opt.IndexGap = 2 * time.Second
 	}
 	if opt.InstallTimeout <= 0 {
 		opt.InstallTimeout = 10 * time.Minute
@@ -155,27 +168,53 @@ func New(opt Options, fw *firmware.Manager, sh *shelly.Client, log *slog.Logger)
 	if err := readJSON(filepath.Join(opt.DataDir, "settings.json"), &c.settings); err != nil {
 		return nil, err
 	}
+	if fw != nil {
+		c.lastRefresh = fw.LoadIndexes()
+		c.nextRefresh = c.lastRefresh.Add(opt.RefreshInterval) // zero time: check at start
+	}
 	return c, nil
 }
 
-// Run checks the index on start and then every RefreshInterval, or when asked.
+// Run checks the firmware index every RefreshInterval, or when asked.
+// The schedule survives restarts: the stored index tells when it was fetched.
 func (c *Core) Run(ctx context.Context) {
-	t := time.NewTicker(c.opt.RefreshInterval)
-	defer t.Stop()
-	c.Refresh(ctx)
 	for {
+		c.mu.Lock()
+		wait := time.Until(c.nextRefresh)
+		c.mu.Unlock()
+		t := time.NewTimer(max(wait, 0))
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return
 		case <-t.C:
+			c.mu.Lock()
+			c.wantFull = true
+			c.mu.Unlock()
 		case <-c.refresh:
+			t.Stop()
 		}
-		c.Refresh(ctx)
+		c.mu.Lock()
+		full := c.wantFull
+		c.wantFull = false
+		c.mu.Unlock()
+		c.Refresh(ctx, full)
 	}
 }
 
-// TriggerRefresh asks Run to check the index now.
+// TriggerRefresh asks Run to check the index of every device type now.
 func (c *Core) TriggerRefresh() {
+	c.mu.Lock()
+	c.wantFull = true
+	c.mu.Unlock()
+	c.signalRefresh()
+}
+
+// triggerMissing asks Run to fetch the index only for device types that
+// have none yet, for example after a scan found a new device.
+func (c *Core) triggerMissing() { c.signalRefresh() }
+
+func (c *Core) signalRefresh() {
 	select {
 	case c.refresh <- struct{}{}:
 	default:
@@ -282,7 +321,7 @@ func (c *Core) Scan(ctx context.Context) {
 
 	var mu sync.Mutex
 	found := map[string]*Device{}
-	discovery.Scan(ctx, keys(hosts), 64, func(ctx context.Context, host string) {
+	discovery.Scan(ctx, keys(hosts), scanParallel, func(ctx context.Context, host string) {
 		pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		info, err := c.sh.GetInfo(pctx, host)
@@ -322,8 +361,11 @@ func (c *Core) Scan(ctx context.Context) {
 	if err := writeJSON(filepath.Join(c.opt.DataDir, "devices.json"), devs); err != nil {
 		c.log.Error("save devices", "err", err)
 	}
-	c.TriggerRefresh()
+	c.triggerMissing()
 }
+
+// scanParallel limits parallel probes, so a scan does not flood the network.
+const scanParallel = 16
 
 // RemoveDevice forgets a device.
 func (c *Core) RemoveDevice(id string) error {
@@ -353,22 +395,41 @@ func (c *Core) deviceListLocked() []*Device {
 
 // Refresh fetches the index for every known app and downloads all offered
 // firmware (stable, beta, alt apps). Old ZIPs are deleted.
-func (c *Core) Refresh(ctx context.Context) {
+func (c *Core) Refresh(ctx context.Context, full bool) {
 	c.mu.Lock()
 	if c.refreshing {
 		c.mu.Unlock()
 		return
 	}
-	c.refreshing = true
 	apps := map[string]bool{}
 	for _, d := range c.devices {
-		apps[d.App] = true
+		if full || c.fw.Index(d.App) == nil {
+			apps[d.App] = true
+		}
 	}
+	if !full && len(apps) == 0 {
+		c.mu.Unlock()
+		return
+	}
+	c.refreshing = true
 	c.mu.Unlock()
 
 	var errs []string
 	keep := map[string]bool{}
+	var fetched []*firmware.Index
 	for _, app := range keys(apps) {
+		// One request per type. Zigbee and Matter types list each other as
+		// alternative, so one index covers both.
+		if slices.ContainsFunc(fetched, func(i *firmware.Index) bool { return i.ForApp(app) != nil }) {
+			c.fw.ForgetIndex(app) // an older own index would hide the fresh data
+			continue
+		}
+		if len(fetched) > 0 { // be gentle with the Shelly server
+			select {
+			case <-ctx.Done():
+			case <-time.After(c.opt.IndexGap):
+			}
+		}
 		idx, err := c.fw.FetchIndex(ctx, app)
 		if err != nil {
 			errs = append(errs, err.Error())
@@ -378,6 +439,7 @@ func (c *Core) Refresh(ctx context.Context) {
 			}
 			continue
 		}
+		fetched = append(fetched, idx)
 		markKeep(keep, idx)
 		for _, target := range append([]*firmware.Index{idx}, mapValues(idx.Alt)...) {
 			for _, ch := range Channels {
@@ -391,7 +453,8 @@ func (c *Core) Refresh(ctx context.Context) {
 			}
 		}
 	}
-	if len(errs) == 0 {
+	// Only a full check knows every version to keep.
+	if full && len(errs) == 0 {
 		if err := c.fw.Prune(keep); err != nil {
 			errs = append(errs, err.Error())
 		}
@@ -399,10 +462,16 @@ func (c *Core) Refresh(ctx context.Context) {
 
 	c.mu.Lock()
 	c.refreshing = false
-	c.lastRefresh = time.Now()
 	c.refreshErrs = errs
+	if full {
+		c.lastRefresh = time.Now()
+		c.nextRefresh = c.lastRefresh.Add(c.opt.RefreshInterval)
+		if len(errs) > 0 {
+			c.nextRefresh = time.Now().Add(c.opt.RetryInterval)
+		}
+	}
 	c.mu.Unlock()
-	c.log.Info("firmware refresh finished", "apps", len(apps), "errors", len(errs))
+	c.log.Info("firmware refresh finished", "full", full, "apps", len(apps), "errors", len(errs))
 	for _, e := range errs {
 		c.log.Warn("firmware refresh", "err", e)
 	}
