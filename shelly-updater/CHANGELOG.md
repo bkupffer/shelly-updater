@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Home Assistant now downloads a pre-built image from GitHub instead of
+  building the add-on on your machine. Installs and updates are much faster.
+
 ## 0.1.2
 
 - Fewer requests to the Shelly update server: a full check runs once a day
