@@ -458,3 +458,24 @@ func TestPostNeedsJSON(t *testing.T) {
 		t.Errorf("form POST: HTTP %d, want 415", resp.StatusCode)
 	}
 }
+
+func TestPurgeCache(t *testing.T) {
+	e := setup(t, true, "")
+	if st := e.core.State(); st.CacheFiles != 3 || st.CacheBytes == 0 {
+		t.Fatalf("before purge: %d files, %d bytes; want 3 files", st.CacheFiles, st.CacheBytes)
+	}
+	resp := post(t, e.base+"/api/cache/purge", `{}`)
+	var out struct {
+		Files int   `json:"files"`
+		Bytes int64 `json:"bytes"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != http.StatusOK || out.Files != 3 {
+		t.Fatalf("purge: HTTP %d, %+v, %v", resp.StatusCode, out, err)
+	}
+	if st := e.core.State(); st.CacheFiles != 0 || st.CacheBytes != 0 {
+		t.Fatalf("after purge: %d files, %d bytes; want 0", st.CacheFiles, st.CacheBytes)
+	}
+	if resp, _ := http.Get(e.base + "/fw/DEVZB/2.0.0.zip"); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("purged ZIP still served: HTTP %d", resp.StatusCode)
+	}
+}

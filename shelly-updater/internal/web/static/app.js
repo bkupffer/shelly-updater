@@ -48,6 +48,10 @@ function ago(t) {
   return Math.round(s / 3600) + " h ago";
 }
 
+function mb(bytes) {
+  return (bytes / 1048576).toFixed(1) + " MB";
+}
+
 function kind(desc, app) {
   if (/matter/i.test(desc)) return "Matter";
   if (/zigbee/i.test(desc)) return "Zigbee";
@@ -89,6 +93,8 @@ function render() {
 
   const host = s.settings.advertise_host || "<own IP>";
   $("fw-url").textContent = "http://" + host + ":" + s.file_port + "/fw/…";
+  $("cache-info").textContent = s.cache_files + " file(s), " + mb(s.cache_bytes);
+  $("btn-purge").disabled = s.cache_files === 0;
 
   if (!settingsLoaded) {
     const f = $("settings");
@@ -384,6 +390,21 @@ async function poll() {
 
 $("btn-scan").addEventListener("click", async () => { await api("scan", {}); poll(); });
 $("btn-refresh").addEventListener("click", async () => { await api("refresh", {}); poll(); });
+$("btn-purge").addEventListener("click", async () => {
+  const ok = await ask("Delete cached firmware?", [
+    el("p", {}, "All " + state.cache_files + " ZIP file(s) (" + mb(state.cache_bytes) + ") are deleted."),
+    el("p", {}, "The next firmware check downloads the offered versions again. " +
+      "Older versions cannot be downloaded again: Shelly only offers the newest stable and beta."),
+  ], "Delete");
+  if (!ok) return;
+  try {
+    const r = await api("cache/purge", {});
+    $("purge-msg").textContent = "Deleted " + r.files + " file(s), " + mb(r.bytes) + ".";
+  } catch (e) {
+    $("purge-msg").textContent = "Not deleted: " + e.message;
+  }
+  poll();
+});
 $("btn-bulk-stable").addEventListener("click", () => bulk("stable"));
 $("btn-bulk-beta").addEventListener("click", () => bulk("beta"));
 $("sel-all").addEventListener("change", (e) => {

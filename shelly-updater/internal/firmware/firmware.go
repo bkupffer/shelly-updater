@@ -376,3 +376,55 @@ func (m *Manager) Prune(keep map[string]bool) error {
 	}
 	return nil
 }
+
+// CacheSize returns the number and total size of the cached ZIPs.
+func (m *Manager) CacheSize() (files int, bytes int64) {
+	m.walkZips(func(path string, size int64) {
+		files++
+		bytes += size
+	})
+	return files, bytes
+}
+
+// Purge deletes every cached ZIP and returns what it deleted.
+// It waits for a running download to finish first.
+func (m *Manager) Purge() (files int, bytes int64, err error) {
+	m.dlMu.Lock()
+	defer m.dlMu.Unlock()
+	m.walkZips(func(path string, size int64) {
+		if e := os.Remove(path); e != nil {
+			err = errors.Join(err, e)
+			return
+		}
+		files++
+		bytes += size
+	})
+	return files, bytes, err
+}
+
+// walkZips calls fn for every cached ZIP (dir/<app>/<version>.zip).
+func (m *Manager) walkZips(fn func(path string, size int64)) {
+	apps, err := os.ReadDir(m.dir)
+	if err != nil {
+		return
+	}
+	for _, a := range apps {
+		if !a.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(m.dir, a.Name()))
+		if err != nil {
+			continue
+		}
+		for _, f := range files {
+			if !f.Type().IsRegular() || !strings.HasSuffix(f.Name(), ".zip") {
+				continue
+			}
+			info, err := f.Info()
+			if err != nil {
+				continue
+			}
+			fn(filepath.Join(m.dir, a.Name(), f.Name()), info.Size())
+		}
+	}
+}

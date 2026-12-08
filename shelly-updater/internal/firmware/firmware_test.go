@@ -138,3 +138,29 @@ func TestLiveIndex(t *testing.T) {
 		t.Fatal("public site accepted: only the Allterco CA must be trusted")
 	}
 }
+
+func TestPurge(t *testing.T) {
+	m := NewManager(t.TempDir(), nil)
+	for _, v := range []string{"1.0.0", "1.1.0-beta1"} {
+		p, _ := m.Path("APP", v)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, make([]byte, 100), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, b := m.CacheSize(); n != 2 || b != 200 {
+		t.Fatalf("CacheSize = %d files, %d bytes; want 2, 200", n, b)
+	}
+	n, b, err := m.Purge()
+	if err != nil || n != 2 || b != 200 {
+		t.Fatalf("Purge = %d, %d, %v; want 2, 200, nil", n, b, err)
+	}
+	if m.Have("APP", "1.0.0") {
+		t.Fatal("ZIP still cached after Purge")
+	}
+	if n, _ := m.CacheSize(); n != 0 {
+		t.Fatalf("CacheSize after Purge = %d files, want 0", n)
+	}
+}

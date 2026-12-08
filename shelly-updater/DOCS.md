@@ -46,6 +46,10 @@ Pairings with the old ecosystem are lost. Pair the device again afterwards.
 Shelly only publishes the newest stable and beta firmware. Old versions
 cannot be downloaded. The add-on deletes ZIPs that are no longer offered.
 
+To free space, click **Delete cached firmware** under Add-on settings. It
+deletes all ZIPs. The next firmware check downloads the offered versions
+again. This is not possible while a firmware check or an update runs.
+
 ## Limits
 
 - Gen2 and newer only. Gen1 is not supported.

@@ -1,5 +1,5 @@
 name: Shelly Firmware Updater
-version: "0.1.0"
+version: "0.1.1"
 slug: shelly_updater
 description: Cache Shelly firmware and install it on Shellys without internet access.
 url: https://github.com/bkupffer/shelly-updater

@@ -646,6 +646,8 @@ type State struct {
 	LastRefresh time.Time    `json:"last_refresh"`
 	Errors      []string     `json:"errors"`
 	FilePort    int          `json:"file_port"`
+	CacheFiles  int          `json:"cache_files"` // cached firmware ZIPs
+	CacheBytes  int64        `json:"cache_bytes"`
 }
 
 // State builds the UI view.
@@ -653,10 +655,12 @@ func (c *Core) State() State {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	st := State{
+		Devices:  []DeviceView{}, // [] not null in JSON: the UI reads devices.length
 		Settings: c.settings, Scanning: c.scanning, Refreshing: c.refreshing,
 		LastScan: c.lastScan, LastRefresh: c.lastRefresh, FilePort: c.opt.FilePort,
-		Errors: append(slices.Clone(c.scanErrs), c.refreshErrs...),
+		Errors: append(append([]string{}, c.scanErrs...), c.refreshErrs...),
 	}
+	st.CacheFiles, st.CacheBytes = c.fw.CacheSize()
 	for _, d := range c.deviceListLocked() {
 		v := DeviceView{Device: d, Drift: Drift(c.settings.Site, d.Config)}
 		if j := c.jobs[d.ID]; j != nil {
@@ -685,6 +689,28 @@ func (c *Core) State() State {
 		st.Devices = append(st.Devices, v)
 	}
 	return st
+}
+
+// ErrBusy means the cache is in use: a firmware check or an update runs.
+var ErrBusy = errors.New("busy")
+
+// PurgeCache deletes all cached firmware. The next firmware check downloads
+// the offered versions again. It is refused while a check or an update runs,
+// because both read the cache.
+func (c *Core) PurgeCache() (files int, bytes int64, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refreshing {
+		return 0, 0, fmt.Errorf("%w: a firmware check is running, try again when it is done", ErrBusy)
+	}
+	for _, j := range c.jobs {
+		if j.State != JobDone && j.State != JobFailed {
+			return 0, 0, fmt.Errorf("%w: an update is running, try again when it is done", ErrBusy)
+		}
+	}
+	files, bytes, err = c.fw.Purge()
+	c.log.Info("firmware cache purged", "files", files, "bytes", bytes, "err", err)
+	return files, bytes, err
 }
 
 func sortedAlts(idx *firmware.Index) []*firmware.Index {

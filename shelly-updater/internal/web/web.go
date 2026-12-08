@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -45,6 +46,7 @@ func (s *Server) Handler() http.Handler {
 	ui.HandleFunc("POST /api/settings", s.saveSettings)
 	ui.HandleFunc("POST /api/update", s.update)
 	ui.HandleFunc("POST /api/remove", s.remove)
+	ui.HandleFunc("POST /api/cache/purge", s.purgeCache)
 	ui.HandleFunc("POST /api/site/apply", s.applySite)
 	ui.HandleFunc("POST /api/device/name", s.deviceName)
 	ui.HandleFunc("POST /api/device/profile", s.deviceProfile)
@@ -144,6 +146,18 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) purgeCache(w http.ResponseWriter, r *http.Request) {
+	files, bytes, err := s.Core.PurgeCache()
+	switch {
+	case errors.Is(err, core.ErrBusy):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	case err != nil:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"files": files, "bytes": bytes})
+	}
 }
 
 func (s *Server) applySite(w http.ResponseWriter, r *http.Request) {
