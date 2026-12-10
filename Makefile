@@ -17,11 +17,11 @@ build:
 test:
 	cd $(ADDON) && go vet ./... && go test -race ./...
 
-## docker: build the add-on image like Home Assistant does.
+## docker: build the app image like Home Assistant does.
 docker:
 	docker build -t $(IMAGE) $(ADDON)
 
-## docker-run: run the image with host network, like the add-on.
+## docker-run: run the image with host network, like the app.
 docker-run: docker
 	@mkdir -p $(DATA)
 	docker run --rm -it --network host -e UI_ALLOW_ALL=1 -e PORT=$(PORT) -v $(DATA):/data $(IMAGE)

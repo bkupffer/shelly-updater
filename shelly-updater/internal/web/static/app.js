@@ -339,7 +339,7 @@ async function confirmUpdate(devices, channel) {
   });
   const ok = await ask(
     "Install " + channel + " firmware?",
-    [el("p", {}, "The devices get the firmware from this add-on, install it and reboot."), el("ul", {}, lines)],
+    [el("p", {}, "The devices get the firmware from this app, install it and reboot."), el("ul", {}, lines)],
     "Install");
   if (ok) await startUpdate(devices.map((d) => d.id), channel, "");
 }
@@ -384,7 +384,7 @@ async function poll() {
     render();
   } catch (e) {
     $("errors").hidden = false;
-    $("errors").textContent = "Cannot reach the add-on: " + e.message;
+    $("errors").textContent = "Cannot reach the app: " + e.message;
   }
 }
 

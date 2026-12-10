@@ -1,11 +1,11 @@
-# Shelly Firmware Updater – Home Assistant add-on
+# Shelly Firmware Updater – Home Assistant app
 
 Installs firmware on Gen2+ Shelly devices that have **no internet access**.
 
-The add-on downloads the firmware from Shelly's update server. Then it
+The app downloads the firmware from Shelly's update server. Then it
 uploads the firmware to your Shellys in the local network.
 
-> **This add-on is fully vibe coded.**
+> **This app is fully vibe coded.**
 > All code, tests and docs were written by an AI (Claude). A human gave the
 > direction and tested it on real devices. There was no classic code review.
 > Use it at your own risk. Flashing firmware can brick a device.
@@ -20,17 +20,22 @@ uploads the firmware to your Shellys in the local network.
   (for example Zigbee ↔ Matter).
 - Updates devices one by one or in bulk. Manual only, never automatic.
 - Upload like the Shelly web UI (`OTA.Start` / `OTA.Write`), or let the
-  device download the file from the add-on (`Shelly.Update`).
+  device download the file from the app (`Shelly.Update`).
 - Switch between Zigbee and Matter firmware.
 - Site settings (NTP server, Bluetooth) for all devices. Name and mode per device.
 
 ## Installation
 
-1. In Home Assistant, open **Settings → Add-ons → Add-on Store**.
+Needs Home Assistant OS (or another install with the Supervisor).
+Home Assistant 2026.2 renamed "Add-ons" to "Apps". On older versions, read
+**Add-ons → Add-on Store** instead of **Apps → Install app**.
+
+1. In Home Assistant, open **Settings → Apps → Install app**.
 2. Open the menu (⋮) → **Repositories**.
-3. Add `https://github.com/bkupffer/shelly-updater`.
-4. Install **Shelly Firmware Updater** and start it.
-5. Open it from the sidebar. Add your subnets under Settings and click **Scan for devices**.
+3. Click **Add**, enter `https://github.com/bkupffer/shelly-updater` and click **Add**.
+4. Close the dialog. Select **Shelly Firmware Updater**, click **Install**, then **Start**.
+5. Click **Open web UI** (or turn on **Show in sidebar**). Add your subnets
+   under Settings and click **Scan for devices**.
 
 Full user docs: [shelly-updater/DOCS.md](shelly-updater/DOCS.md).
 
@@ -48,7 +53,7 @@ Needs Go (see `shelly-updater/go.mod`) and `make`.
 ```sh
 make test   # go vet + tests with race detector
 make dev    # build and run locally, UI at http://localhost:8077/
-make docker # build the add-on image
+make docker # build the app image
 ```
 
 ## Contributing

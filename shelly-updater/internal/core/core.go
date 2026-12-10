@@ -1,4 +1,4 @@
-// Package core holds the add-on state: devices, settings, firmware and update jobs.
+// Package core holds the app state: devices, settings, firmware and update jobs.
 package core
 
 import (
@@ -42,7 +42,7 @@ type Settings struct {
 	AdvertiseHost string   `json:"advertise_host"`
 	MDNS          bool     `json:"mdns"`
 	// UpdateMethod is "upload" (push the ZIP to the device with OTA.Write,
-	// default) or "url" (the device downloads it from this add-on).
+	// default) or "url" (the device downloads it from this app).
 	UpdateMethod string `json:"update_method"`
 	// Site settings are written to every device on "Apply".
 	Site SiteSettings `json:"site"`
@@ -103,7 +103,7 @@ type Options struct {
 	MaxParallel     int // parallel update jobs
 }
 
-// Core is the add-on state.
+// Core is the app state.
 type Core struct {
 	opt Options
 	fw  *firmware.Manager
@@ -621,7 +621,7 @@ func (c *Core) runJob(ctx context.Context, j *Job, host, currentApp string, r fi
 	c.setJob(j, JobFailed, "timeout: device did not report the new version")
 }
 
-// sendURL tells the device to download the ZIP from this add-on.
+// sendURL tells the device to download the ZIP from this app.
 func (c *Core) sendURL(ctx context.Context, j *Job, host string) error {
 	u, err := c.firmwareURL(host, j.App, j.Version)
 	if err != nil {

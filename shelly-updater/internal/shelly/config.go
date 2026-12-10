@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Config is the part of the device configuration the add-on manages.
+// Config is the part of the device configuration the app manages.
 type Config struct {
 	Name     string   `json:"name"`
 	Profile  string   `json:"profile,omitempty"`  // e.g. "cover" or "switch"

@@ -1,5 +1,5 @@
 // Command shelly-updater caches Shelly firmware and installs it on Shellys
-// without internet access. It runs as a Home Assistant add-on.
+// without internet access. It runs as a Home Assistant app.
 package main
 
 import (

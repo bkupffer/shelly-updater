@@ -19,10 +19,10 @@ request which devices you tested.
 
 Open an issue and include:
 
-- the add-on version,
+- the app version,
 - the device model and firmware version (from `GET http://<device>/shelly`),
 - what you expected and what happened,
-- the add-on log.
+- the app log.
 
 Remove IP addresses, device names and other personal data from logs first.
 

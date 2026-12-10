@@ -1,6 +1,6 @@
 # Security policy
 
-This add-on installs firmware on devices in your network. Please report
+This app installs firmware on devices in your network. Please report
 security problems privately.
 
 ## Report a problem
@@ -17,5 +17,5 @@ Only the newest release gets fixes.
 
 ## Note
 
-This add-on is fully vibe coded (see [README](README.md)). Nobody reviewed
+This app is fully vibe coded (see [README](README.md)). Nobody reviewed
 the code line by line. Reports are very welcome.
